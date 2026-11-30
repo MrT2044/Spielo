@@ -6,6 +6,7 @@ import { MACHINES } from "@/games/slots/machines";
 import { THEMES } from "@/components/cabinet/Cabinet";
 import { MachineTile } from "@/components/lobby/MachineTile";
 import { SyncMe } from "@/components/SyncMe";
+import { RouletteTile } from "@/components/lobby/RouletteTile";
 
 export const metadata: Metadata = { title: "Lobby" };
 
@@ -42,6 +43,12 @@ export default async function LobbyPage() {
               />
             ) : null,
           )}
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-2 text-sm font-bold tracking-widest text-zinc-400">TISCHSPIELE</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <RouletteTile />
         </div>
       </section>
     </div>
