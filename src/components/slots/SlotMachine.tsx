@@ -56,6 +56,12 @@ type SpinResponse = {
 };
 type StateResponse = { balanceCents: number; pending: PendingInfo; rescue: RescueInfo };
 
+const REEL_BG: Record<string, string> = {
+  classic: "from-zinc-300 via-white to-zinc-300",
+  book: "from-[#b9a57a] via-[#efe4c8] to-[#b9a57a]",
+  multiwild: "from-[#140726] via-[#2b1150] to-[#140726]",
+};
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ladderEntryIndex = (amount: number) => {
   if (amount < LADDER_STEPS_CENTS[0] || amount >= LADDER_STEPS_CENTS[LADDER_STEPS_CENTS.length - 1]) return null;
@@ -422,6 +428,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
                 dim={highlight.size > 0}
                 turbo={settings.turbo}
                 reducedMotion={reduced}
+                cellBg={REEL_BG[info.slug]}
                 overlay={(r) =>
                   wildOverlay.has(r) ? (
                     <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-gradient-to-b from-fuchsia-700 via-purple-900 to-fuchsia-700 animate-pop">

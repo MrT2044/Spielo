@@ -10,7 +10,7 @@ export function WinLines({ wins }: { wins: LineWin[] }) {
   if (wins.length === 0) return null;
   return (
     <svg
-      className="pointer-events-none absolute inset-[3px]"
+      className="pointer-events-none absolute inset-[3px] z-[2]"
       viewBox="0 0 500 300"
       preserveAspectRatio="none"
       aria-hidden

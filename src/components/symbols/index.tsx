@@ -1,11 +1,8 @@
 import { memo, type ReactElement } from "react";
 import { FRUIT_SYMBOLS } from "./fruits";
+import { MAYA_SYMBOLS } from "./maya";
 
-const REGISTRY: Record<string, () => ReactElement> = { ...FRUIT_SYMBOLS };
-
-export function registerSymbols(map: Record<string, () => ReactElement>) {
-  Object.assign(REGISTRY, map);
-}
+const REGISTRY: Record<string, () => ReactElement> = { ...FRUIT_SYMBOLS, ...MAYA_SYMBOLS };
 
 export const SYMBOL_NAMES: Record<string, string> = {
   cherry: "Kirsche",

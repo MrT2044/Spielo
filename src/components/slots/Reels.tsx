@@ -40,6 +40,7 @@ export function Reels({
   turbo,
   reducedMotion,
   overlay,
+  cellBg = "from-zinc-300 via-white to-zinc-300",
   ref,
 }: {
   initial: Grid;
@@ -51,6 +52,8 @@ export function Reels({
   reducedMotion: boolean;
   /** Zusätzliche Ebene über einzelnen Walzen (z. B. expandiertes Wild) */
   overlay?: (reel: number) => ReactNode;
+  /** Tailwind-Verlauf für den Walzenhintergrund */
+  cellBg?: string;
   ref?: Ref<ReelsHandle>;
 }) {
   // Streifen je Walze (oben → unten): Ziel(3) · Loop(LOOP) · Loop[0..2] · Vorher(3)
@@ -191,7 +194,7 @@ export function Reels({
       {cols.map((c, r) => {
         const cells = [...c.target, ...c.loop, ...c.loop.slice(0, 3), ...c.prev];
         return (
-          <div key={r} className="relative overflow-hidden rounded-[6px] bg-gradient-to-b from-zinc-300 via-white to-zinc-300">
+          <div key={r} className={`relative overflow-hidden rounded-[6px] bg-gradient-to-b ${cellBg}`}>
             <div
               ref={(el) => void (stripRefs.current[r] = el)}
               className="absolute inset-x-0 top-0 will-change-transform"
