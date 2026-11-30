@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useSettings } from "@/hooks/useSettings";
 import { useBalance } from "@/hooks/useBalance";
 import { api } from "@/lib/api-client";
 import { APP_NAME } from "@/lib/config";
@@ -20,6 +22,10 @@ export function AppHeader() {
   const { me } = useBalance();
   const pathname = usePathname();
   const router = useRouter();
+  const { reduceMotion } = useSettings();
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+  }, [reduceMotion]);
 
   async function logout() {
     try {

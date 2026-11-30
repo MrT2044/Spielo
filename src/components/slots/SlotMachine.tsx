@@ -54,6 +54,7 @@ type SpinResponse = {
   pending: PendingInfo;
   rescue: RescueInfo;
 };
+type WinItem = { label: string; positions: [number, number][]; line?: LineWin };
 type StateResponse = { balanceCents: number; pending: PendingInfo; rescue: RescueInfo };
 
 const REEL_BG: Record<string, string> = {
@@ -79,8 +80,9 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
 
   const [betIdx, setBetIdx] = useState(3);
   const [busy, setBusy] = useState(false);
-  const [highlight, setHighlight] = useState<Set<string>>(new Set());
-  const [lines, setLines] = useState<LineWin[]>([]);
+  const [winItems, setWinItems] = useState<WinItem[]>([]);
+  const [winIdx, setWinIdx] = useState(-1);
+  const [extraHl, setExtraHl] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const win = useCountUp(me.pending?.amountCents ?? 0);
@@ -98,6 +100,9 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
   const [card, setCard] = useState<CardData | null>(null);
   const [cardMsg, setCardMsg] = useState<string | null>(null);
   const [chase, setChase] = useState(false);
+  const [ladderOutcome, setLadderOutcome] = useState<"won" | "lost" | "top" | null>(null);
+  const [ladderMsg, setLadderMsg] = useState<string | null>(null);
+  const [ladderLastIdx, setLadderLastIdx] = useState<number | null>(null);
 
   // Feature-Darstellung (Buch / Multi-Wild)
   const [fs, setFs] = useState<{ special: string; index: number; total: number; winCents: number } | null>(null);
@@ -119,22 +124,53 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
   );
 
   function clearWinDisplay() {
-    setHighlight(new Set());
-    setLines([]);
+    setWinItems([]);
+    setWinIdx(-1);
+    setExtraHl(new Set());
     setWildOverlay(new Map());
     setExpandReels(null);
     setMessage(null);
   }
 
   function showOutcomeWins(o: Outcome) {
-    const hl = new Set<string>();
-    o.lineWins.forEach((w) => w.positions.forEach(([r, row]) => hl.add(`${r}-${row}`)));
-    o.scatterWin?.positions.forEach(([r, row]) => hl.add(`${r}-${row}`));
-    if (o.expanding) o.expanding.reels.forEach((r) => [0, 1, 2].forEach((row) => hl.add(`${r}-${row}`)));
-    if (o.wildReels) o.wildReels.forEach(({ reel }) => [0, 1, 2].forEach((row) => hl.add(`${reel}-${row}`)));
-    setHighlight(hl);
-    setLines(o.lineWins);
+    const items: WinItem[] = o.lineWins.map((w) => ({
+      label: `LINIE ${w.line} · ${formatCredits(w.winCents)}${w.multiplier ? ` (×${w.multiplier})` : ""}`,
+      positions: w.positions,
+      line: w,
+    }));
+    if (o.scatterWin) {
+      items.push({ label: `${o.scatterWin.count}× SCATTER · ${formatCredits(o.scatterWin.winCents)}`, positions: o.scatterWin.positions });
+    }
+    if (o.expanding) {
+      items.push({
+        label: `SONDERSYMBOL · ${formatCredits(o.expanding.winCents)}`,
+        positions: o.expanding.reels.flatMap((r) => [0, 1, 2].map((row) => [r, row] as [number, number])),
+      });
+    }
+    const extra = new Set<string>();
+    o.wildReels?.forEach(({ reel }) => [0, 1, 2].forEach((row) => extra.add(`${reel}-${row}`)));
+    setExtraHl(extra);
+    setWinItems(items);
+    setWinIdx(-1);
   }
+
+  // Gewinnlinien wie am Automaten nacheinander zeigen (erst alle, dann einzeln im Wechsel)
+  useEffect(() => {
+    if (winItems.length === 0) return;
+    const id = setInterval(() => setWinIdx((i) => (i + 1) % winItems.length), winIdx === -1 ? 1400 : 1300);
+    return () => clearInterval(id);
+  }, [winItems, winIdx]);
+
+  const highlight = useMemo(() => {
+    const hl = new Set(extraHl);
+    const list = winIdx === -1 ? winItems : winItems[winIdx] ? [winItems[winIdx]] : [];
+    list.forEach((it) => it.positions.forEach(([r, row]) => hl.add(`${r}-${row}`)));
+    return hl;
+  }, [winItems, winIdx, extraHl]);
+  const lines = useMemo(
+    () => (winIdx === -1 ? winItems.flatMap((i) => (i.line ? [i.line] : [])) : winItems[winIdx]?.line ? [winItems[winIdx].line!] : []),
+    [winItems, winIdx],
+  );
 
   /** Spielt ein Ergebnis auf den Walzen ab (ohne neuen Request). */
   async function playOutcome(o: Outcome, opts: { tension?: boolean } = {}) {
@@ -145,7 +181,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
       for (let r = 0; r < 4; r++) {
         if (o.grid[r].includes(info.scatter.symbol)) seen++;
         if (seen === 2 && r < 4) {
-          for (let k = r + 1; k < 5; k++) extra[k] = settings.turbo ? 2 : 5;
+          for (let k = r + 1; k < 5; k++) extra[k] = settings.turbo ? 350 : 1100;
           break;
         }
       }
@@ -307,8 +343,10 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
       );
       applyState(r);
       win.set(r.amountCents);
-      if (r.paidOutRemainderCents > 0) setMessage(`${formatCredits(r.paidOutRemainderCents)} Rest ausgezahlt`);
-      playSound("ladder");
+      setLadderOutcome(null);
+      setLadderLastIdx(r.ladderIndex);
+      setLadderMsg(r.paidOutRemainderCents > 0 ? `${formatCredits(r.paidOutRemainderCents)} Rest gutgeschrieben` : "Viel Glück!");
+      playSound("ladderWin");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Fehler bei der Leiter.");
     } finally {
@@ -318,31 +356,45 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
 
   async function ladderStep() {
     setBusy(true);
-    setMessage(null);
+    setLadderMsg(null);
     setChase(true);
-    const chaseSound = setInterval(() => playSound("ladder"), 120);
+    const chaseSound = setInterval(() => playSound("ladder"), 160);
     try {
       const [r] = await Promise.all([
         api<StateResponse & { won: boolean; ladderIndex: number; amountCents: number; autoCollected: boolean }>(
           "/api/gamble/ladder/step",
           {},
         ),
-        wait(reduced ? 0 : 1000),
+        wait(reduced ? 150 : 1100),
       ]);
       clearInterval(chaseSound);
       setChase(false);
-      win.set(r.amountCents);
       if (!r.won) {
         playSound("lose");
-        setMessage("Leider verloren!");
+        setLadderOutcome("lost");
+        setLadderMsg("Leider verloren!");
+        win.set(0);
+        applyState(r);
+        await wait(1700);
+        setLadderOutcome(null);
+        setLadderMsg(null);
       } else if (r.autoCollected) {
+        setLadderLastIdx(r.ladderIndex);
         playSound("bigwin");
-        setMessage(`HÖCHSTE STUFE! ${formatCredits(r.amountCents)}`);
+        setLadderOutcome("top");
+        setLadderMsg(`GANZ OBEN! ${formatCredits(r.amountCents)} gutgeschrieben`);
+        win.set(r.amountCents);
+        applyState(r);
+        await wait(2600);
+        setLadderOutcome(null);
+        setLadderMsg(null);
         win.set(0);
       } else {
-        playSound("win");
+        setLadderLastIdx(r.ladderIndex);
+        playSound("ladderWin");
+        win.set(r.amountCents);
+        applyState(r);
       }
-      applyState(r);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Fehler bei der Leiter.");
     } finally {
@@ -381,7 +433,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "BUTTON" || t.tagName === "TEXTAREA") return;
       e.preventDefault();
-      if (!busy && !auto && !cardActive && !ladderActive && canAfford && !rescueElsewhere) void spin();
+      if (!busy && !auto && !cardActive && !ladderActive && ladderOutcome === null && canAfford && !rescueElsewhere) void spin();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -397,9 +449,8 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
   const history = useMemo(() => (pending?.cardHistory ?? []) as CardData[], [pending]);
   const gambleLocked = !!auto || busy;
 
-  const startLabel = ladderActive
-    ? "Hoch"
-    : rescueHere
+  const ladderOpen = ladderActive || ladderOutcome !== null;
+  const startLabel = rescueHere
       ? `Freispiel (${me.rescue.spinsLeft} übrig)`
       : auto
         ? `Stopp (${auto.left})`
@@ -410,15 +461,14 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
       setAuto(null);
       return;
     }
-    if (ladderActive) void ladderStep();
-    else void spin();
+    void spin();
   }
 
   return (
     <div className="space-y-3">
       <Cabinet theme={theme} title={info.displayName} subtitle={`${info.lines} GEWINNLINIEN`}>
-        <div className="flex gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="relative">
+          <div className="min-w-0">
             <div className="relative">
               <Reels
                 ref={reels}
@@ -427,7 +477,6 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
                 highlight={highlight}
                 dim={highlight.size > 0}
                 turbo={settings.turbo}
-                reducedMotion={reduced}
                 cellBg={REEL_BG[info.slug]}
                 overlay={(r) =>
                   wildOverlay.has(r) ? (
@@ -463,6 +512,11 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
                 />
               )}
               {fsIntro && <FreeSpinIntro special={fsIntro.special} count={fsIntro.count} symbols={info.symbols} />}
+              {!message && !cardActive && !fsIntro && winIdx >= 0 && winItems[winIdx] && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 mx-auto w-fit rounded-lg bg-black/85 px-3 py-1 text-center font-mono text-sm font-black text-amber-300 ring-1 ring-amber-400/50">
+                  {winItems[winIdx].label}
+                </div>
+              )}
               {message && !cardActive && !fsIntro && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 mx-auto w-fit animate-pop rounded-lg bg-black/80 px-3 py-1 text-center text-sm font-black text-amber-300 ring-1 ring-amber-400/50">
                   {message}
@@ -476,9 +530,19 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
               <LedDisplay label="GEWINN" cents={win.value} color="green" />
             </div>
           </div>
-          <div className="w-14 shrink-0 sm:w-20">
-            <RiskLadder index={ladderActive ? pending!.ladderIndex : null} chase={chase} entryHint={entryHint} active={ladderActive} />
-          </div>
+          {ladderOpen && (
+            <RiskLadder
+              index={ladderActive ? (pending?.ladderIndex ?? null) : ladderLastIdx}
+              chase={chase}
+              amountCents={win.value}
+              message={ladderMsg}
+              busy={busy}
+              canClimb={ladderActive && (pending?.ladderIndex ?? 0) < LADDER_STEPS_CENTS.length - 1}
+              outcome={ladderOutcome}
+              onClimb={ladderStep}
+              onCollect={collect}
+            />
+          )}
         </div>
 
         <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-8">
@@ -524,15 +588,10 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
             Anneh&shy;men
           </MachineButton>
           <MachineButton
-            color={ladderActive ? "yellow" : "green"}
+            color="green"
             big
-            className="col-span-1 sm:col-span-1"
-            disabled={
-              (!auto && busy) ||
-              cardActive ||
-              (!ladderActive && (!canAfford || rescueElsewhere)) ||
-              (ladderActive && (pending?.ladderIndex ?? 0) >= LADDER_STEPS_CENTS.length - 1)
-            }
+            lit={!busy && !auto && canAfford && !pending && !rescueElsewhere}
+            disabled={(!auto && busy) || cardActive || ladderOpen || !canAfford || rescueElsewhere}
             onClick={onStart}
           >
             {startLabel}
@@ -548,8 +607,17 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
             />
             Turbo
           </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="accent-amber-400"
+              checked={settings.reduceMotion}
+              onChange={(e) => setSettings({ reduceMotion: e.target.checked })}
+            />
+            Wenig Animation
+          </label>
           {pending && pending.game !== info.slug && <span>Offener Gewinn aus anderem Spiel</span>}
-          <span>Leertaste = Start</span>
+          <span className="hidden sm:inline">Leertaste = Start</span>
         </div>
       </Cabinet>
 

@@ -1,17 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSettings } from "./useSettings";
 
-const QUERY = "(prefers-reduced-motion: reduce)";
-
+/**
+ * Reduzierte Animationen nur auf ausdrücklichen Wunsch (Einstellung im Spiel).
+ * Bewusst NICHT automatisch über prefers-reduced-motion: Windows meldet das oft systemweit,
+ * dann würden die Walzen gar nicht mehr drehen.
+ */
 export function useReducedMotion() {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(QUERY);
-      m.addEventListener("change", cb);
-      return () => m.removeEventListener("change", cb);
-    },
-    () => window.matchMedia(QUERY).matches,
-    () => false,
-  );
+  return useSettings().reduceMotion;
 }

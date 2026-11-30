@@ -31,8 +31,8 @@ export function useCountUp(initial = 0) {
         const v = Math.round(from + (target - from) * t);
         current.current = v;
         setValue(v);
-        if (sound && now - lastTick > 70) {
-          playSound("count");
+        if (sound && now - lastTick > 85) {
+          playSound("count", { pitch: 1 + t * 0.6 });
           lastTick = now;
         }
         if (t < 1) raf.current = requestAnimationFrame(step);

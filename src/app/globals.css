@@ -21,6 +21,22 @@
   @keyframes blink {
     50% { opacity: 0.35; }
   }
+  @keyframes ladderBlink {
+    0%, 100% { filter: brightness(1.25); }
+    50% { filter: brightness(0.55); }
+  }
+  @keyframes chaseA {
+    0% { filter: brightness(1.35); }
+    50% { filter: brightness(0.35); }
+  }
+  @keyframes chaseB {
+    0% { filter: brightness(0.35); }
+    50% { filter: brightness(1.35); }
+  }
+  @keyframes lampPulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.35) saturate(1.2); }
+  }
   @keyframes ticker {
     from { transform: translateX(0); }
     to { transform: translateX(-50%); }
@@ -55,11 +71,9 @@ body {
     0 0 18px currentColor;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+/* Reduzierte Animationen nur, wenn im Spiel eingestellt (Klasse am <html>) */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
 }

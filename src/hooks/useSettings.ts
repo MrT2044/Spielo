@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 /** Lokale Einstellungen (Sound, Turbo) in localStorage – in try/catch, weil Storage fehlen/werfen kann. */
-export type Settings = { sound: boolean; turbo: boolean };
+export type Settings = { sound: boolean; turbo: boolean; reduceMotion: boolean };
 const KEY = "casino-settings";
-const DEFAULTS: Settings = { sound: true, turbo: false };
+const DEFAULTS: Settings = { sound: true, turbo: false, reduceMotion: false };
 
 let current: Settings | null = null;
 const listeners = new Set<() => void>();

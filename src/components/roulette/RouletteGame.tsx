@@ -7,7 +7,7 @@ import { MachineButton } from "@/components/cabinet/MachineButton";
 import { useBalance, type PendingInfo, type RescueInfo } from "@/hooks/useBalance";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSettings } from "@/hooks/useSettings";
-import { playSound } from "@/hooks/useSound";
+import { playSound, startLoop } from "@/hooks/useSound";
 import { api, ApiError } from "@/lib/api-client";
 import { BIG_WIN_MULTIPLIER, ROULETTE_MAX_PLEIN_CENTS, ROULETTE_MAX_TOTAL_BET_CENTS } from "@/lib/config";
 import { formatCredits } from "@/lib/money";
@@ -70,7 +70,7 @@ export function RouletteGame({ initialHistory }: { initialHistory: number[] }) {
     const next = new Map(base);
     const prev = next.get(key);
     next.set(key, { type, numbers, amountCents: (prev?.amountCents ?? 0) + chip });
-    playSound("click");
+    playSound("chip");
     commit(next);
   }
 
@@ -101,9 +101,20 @@ export function RouletteGame({ initialHistory }: { initialHistory: number[] }) {
       wheelBox.current.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
     }
     const ms = reduced ? 0 : settings.turbo ? 1800 : 4500;
-    const ticker = reduced ? null : setInterval(() => playSound("ball"), 140);
+    const rolling = reduced ? null : startLoop("rouletteBall");
+    // Kugel klackert über die Fächer – immer langsamer
+    let alive = !reduced;
+    (async () => {
+      const t0 = performance.now();
+      while (alive) {
+        const p = Math.min(1, (performance.now() - t0) / ms);
+        if (p > 0.55) playSound("ball");
+        await new Promise((r) => setTimeout(r, 60 + p * p * 380));
+      }
+    })();
     await wheel.current?.spinTo(res.number, ms);
-    if (ticker) clearInterval(ticker);
+    alive = false;
+    rolling?.();
     playSound("stop");
     setHistory((h) => [res.number, ...h].slice(0, 12));
     setResult({ number: res.number, win: res.totalWinCents, bet: res.totalBetCents });
