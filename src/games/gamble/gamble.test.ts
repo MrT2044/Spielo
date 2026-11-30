@@ -8,26 +8,27 @@ const S = LADDER_STEPS_CENTS;
 
 describe("Risikoleiter", () => {
   it("Einstieg auf höchster Stufe ≤ Gewinn mit Restauszahlung", () => {
-    expect(ladderEntry(250, S)).toEqual({ index: 5, stepCents: 200, remainderCents: 50 });
-    expect(ladderEntry(20, S)).toEqual({ index: 0, stepCents: 20, remainderCents: 0 });
-    expect(ladderEntry(1399, S)).toEqual({ index: 9, stepCents: 1000, remainderCents: 399 });
+    expect(ladderEntry(250, S)).toEqual({ index: 4, stepCents: 240, remainderCents: 10 });
+    expect(ladderEntry(15, S)).toEqual({ index: 0, stepCents: 15, remainderCents: 0 });
+    expect(ladderEntry(20, S)).toEqual({ index: 0, stepCents: 15, remainderCents: 5 });
+    expect(ladderEntry(1399, S)).toEqual({ index: 7, stepCents: 1200, remainderCents: 199 });
   });
-  it("kein Einstieg unter 20 oder ab oberster Stufe", () => {
-    expect(ladderEntry(19, S)).toBeNull();
-    expect(ladderEntry(100000, S)).toBeNull();
+  it("kein Einstieg unter 15 oder ab oberster Stufe", () => {
+    expect(ladderEntry(14, S)).toBeNull();
+    expect(ladderEntry(14000, S)).toBeNull();
   });
   it("Wahrscheinlichkeit = aktuelle / nächste Stufe (EV-neutral)", () => {
     expect(ladderProbability(0, S)).toBe(0.5);
-    expect(ladderProbability(3, S)).toBeCloseTo(100 / 140);
+    expect(ladderProbability(4, S)).toBeCloseTo(240 / 400);
     const rng = seededRng(5);
     const n = 200_000;
     let wins = 0;
-    for (let i = 0; i < n; i++) if (ladderStep(3, S, rng).won) wins++;
-    expect(wins / n).toBeCloseTo(100 / 140, 2);
+    for (let i = 0; i < n; i++) if (ladderStep(4, S, rng).won) wins++;
+    expect(wins / n).toBeCloseTo(240 / 400, 2);
   });
   it("Schritt zur obersten Stufe meldet top", () => {
     const always = { int: () => 0, float: () => 0 };
-    expect(ladderStep(S.length - 2, S, always)).toMatchObject({ won: true, top: true, amountCents: 100000 });
+    expect(ladderStep(S.length - 2, S, always)).toMatchObject({ won: true, top: true, amountCents: 14000 });
     expect(() => ladderStep(S.length - 1, S, always)).toThrow();
   });
   it("Fehlschlag → 0", () => {

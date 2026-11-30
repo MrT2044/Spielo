@@ -7,10 +7,8 @@ export const RESCUE_BET_CENTS = 100;
 export const RESCUE_COOLDOWN_MIN = 30;
 export const CARD_GAMBLE_MAX_DOUBLES = 5;
 export const CARD_GAMBLE_MAX_AMOUNT_CENTS = 50_000;
-export const LADDER_STEPS_CENTS = [
-  20, 40, 60, 100, 140, 200, 300, 400, 600, 1000, 1400, 2000, 3000, 4000, 6000, 10000, 14000, 20000,
-  30000, 40000, 60000, 100000,
-] as const;
+// Risikoleiter: 0,15 → 140,00 Credits (jede Stufe EV-neutral: Chance = aktuelle ÷ nächste Stufe)
+export const LADDER_STEPS_CENTS = [15, 30, 60, 120, 240, 400, 800, 1200, 2000, 3200, 5200, 8400, 14000] as const;
 export const ROULETTE_MAX_TOTAL_BET_CENTS = 10_000;
 export const ROULETTE_MAX_PLEIN_CENTS = 1_000;
 export const BIG_WIN_MULTIPLIER = 50;

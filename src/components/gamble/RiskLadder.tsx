@@ -6,8 +6,7 @@ import { LedDigits } from "@/components/cabinet/LedDisplay";
 import { MachineButton } from "@/components/cabinet/MachineButton";
 
 function short(cents: number) {
-  // Leiterfelder kompakt: ganze Credits ohne ",00"
-  return cents % 100 === 0 ? formatCredits(cents).replace(/,00$/, "") : formatCredits(cents);
+  return formatCredits(cents);
 }
 
 /**
@@ -36,6 +35,7 @@ export function RiskLadder({
   onCollect: () => void;
 }) {
   const steps = [...LADDER_STEPS_CENTS].map((v, i) => ({ v, i })).reverse();
+  // Felder: dunkel mit Goldrahmen; aktuelle Stufe leuchtet gelb
   const top = LADDER_STEPS_CENTS.length - 1;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 backdrop-blur-[3px]" role="dialog" aria-label="Risikoleiter">
@@ -46,34 +46,36 @@ export function RiskLadder({
           {/* Holme */}
           <div className="absolute inset-y-0 left-0 w-3 rounded-full bg-[linear-gradient(90deg,#6b4a12,#f3d27a_35%,#fff3c4_50%,#c99a3a_70%,#5a3c0c)] shadow-[0_0_8px_rgba(0,0,0,0.8)] sm:w-4" />
           <div className="absolute inset-y-0 right-0 w-3 rounded-full bg-[linear-gradient(90deg,#6b4a12,#f3d27a_35%,#fff3c4_50%,#c99a3a_70%,#5a3c0c)] shadow-[0_0_8px_rgba(0,0,0,0.8)] sm:w-4" />
-          <div className="flex flex-1 flex-col gap-[3px] px-4 py-1 sm:px-5">
+          <div className="flex flex-1 flex-col gap-[5px] px-5 py-1 sm:px-6">
             {steps.map(({ v, i }) => {
               const isCur = index === i;
               const isNext = chase && index !== null && i === index + 1;
-              const below = index !== null && i < index;
-              const warm = i % 2 === 0;
-              const lampOn = isCur || isNext || below;
-              const base = lampOn
-                ? warm
-                  ? "bg-[radial-gradient(ellipse_at_50%_40%,#fff2b0,#ffb300_55%,#b35900)] text-black"
-                  : "bg-[radial-gradient(ellipse_at_50%_40%,#ffd9c2,#ff5a1f_55%,#8a1a00)] text-black"
-                : i === top
-                  ? "bg-[radial-gradient(ellipse_at_50%_40%,#5a1010,#200404)] text-red-300/80"
-                  : "bg-[radial-gradient(ellipse_at_50%_40%,#2a2418,#0c0a06)] text-amber-100/35";
+              const lit = isCur || isNext;
               const anim = isCur
                 ? chase
                   ? "animate-[chaseA_0.16s_steps(1,end)_infinite]"
-                  : "animate-[ladderBlink_0.55s_ease-in-out_infinite] shadow-[0_0_14px_#ffb300]"
+                  : "animate-[ladderBlink_0.55s_ease-in-out_infinite]"
                 : isNext
                   ? "animate-[chaseB_0.16s_steps(1,end)_infinite]"
                   : "";
               return (
+                // Goldrahmen
                 <div
                   key={i}
-                  className={`relative flex min-h-0 flex-1 items-center justify-center rounded-[4px] border border-black/70 font-mono text-[11px] font-black tabular-nums leading-none shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] sm:text-sm ${base} ${anim} ${below ? "opacity-70" : ""}`}
+                  className={`flex min-h-0 flex-1 rounded-[5px] bg-[linear-gradient(180deg,#ffe8a0,#d99a1c_35%,#8a4e08_70%,#c98a1a)] p-[3px] shadow-[0_2px_3px_rgba(0,0,0,0.7)] ${lit ? "shadow-[0_0_16px_#ffd21f]" : ""} ${anim}`}
                 >
-                  {i === top ? `${short(v)} · MAX` : short(v)}
-                  {isCur && !chase && <span className="absolute left-1 text-[10px]">▶</span>}
+                  <div
+                    className={`relative flex flex-1 items-center justify-center rounded-[3px] text-lg font-black leading-none tracking-wide tabular-nums sm:text-xl ${
+                      lit
+                        ? "bg-[linear-gradient(180deg,#fff6b0,#ffd21f_45%,#f0a800)] text-black"
+                        : "bg-[linear-gradient(180deg,#1a1408,#000_40%)] text-[#ffd21f]"
+                    } shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]`}
+                    style={{ fontFamily: "Impact, 'Arial Black', ui-sans-serif, sans-serif" }}
+                  >
+                    {short(v)}
+                    {i === top && <span className="absolute right-2 text-[10px] font-bold tracking-widest opacity-80">MAX</span>}
+                    {isCur && !chase && <span className="absolute left-2 text-xs">▶</span>}
+                  </div>
                 </div>
               );
             })}

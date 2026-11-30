@@ -372,6 +372,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
       if (!r.won) {
         playSound("lose");
         setLadderOutcome("lost");
+        setLadderLastIdx(null);
         setLadderMsg("Leider verloren!");
         win.set(0);
         applyState(r);
