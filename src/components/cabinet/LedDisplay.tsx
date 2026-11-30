@@ -42,7 +42,7 @@ export function LedDisplay({
   const sz = size === "lg" ? "text-2xl sm:text-3xl" : size === "sm" ? "text-sm" : "text-lg sm:text-xl";
   return (
     <div className="flex min-w-0 flex-col items-stretch rounded-md border border-zinc-800 bg-black px-2 py-1 shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)]">
-      <span className="text-[10px] font-bold tracking-widest text-zinc-500">{label}</span>
+      <span className="text-[10px] font-bold tracking-widest text-zinc-400">{label}</span>
       <LedDigits text={formatCredits(cents)} color={color} className={`justify-end ${sz}`} />
     </div>
   );

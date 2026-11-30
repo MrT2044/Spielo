@@ -94,7 +94,7 @@ export function BettingTable({
     >
       {/* Null */}
       <div style={{ gridColumn: "3 / 6", gridRow: "1" }} className="flex">
-        {cellBtn("straight", [0], "0", `flex-1 ${CELL_BG.green} rounded-t-[40%]`, "Null")}
+        {cellBtn("straight", [0], "0", `flex-1 ${CELL_BG.green} rounded-t-[40%]`, "0 (Null)")}
       </div>
       {/* einfache Chancen: je 2 Reihen */}
       {OUT_ORDER.map((t, i) => (
@@ -122,7 +122,7 @@ export function BettingTable({
             range(d * 12 + 1, d * 12 + 12),
             <span className="-rotate-90 whitespace-nowrap text-[10px] sm:text-xs">{d * 12 + 1}–{d * 12 + 12}</span>,
             "flex-1",
-            `${d + 1}. Dutzend`,
+            `${d * 12 + 1}–${d * 12 + 12} (${d + 1}. Dutzend)`,
           )}
         </div>
       ))}
@@ -132,7 +132,7 @@ export function BettingTable({
           const n = num(r, c);
           return (
             <div key={n} style={{ gridColumn: `${3 + c}`, gridRow: `${2 + r}` }} className="flex">
-              {cellBtn("straight", [n], n, `flex-1 ${CELL_BG[colorOf(n)]}`, `Zahl ${n}`)}
+              {cellBtn("straight", [n], n, `flex-1 ${CELL_BG[colorOf(n)]}`, `${n}`)}
             </div>
           );
         }),
@@ -140,7 +140,7 @@ export function BettingTable({
       {/* Kolonnen */}
       {[1, 2, 3].map((c) => (
         <div key={c} style={{ gridColumn: `${2 + c}`, gridRow: `${ROWS + 1}` }} className="flex">
-          {cellBtn("column", range(0, 11).map((r) => r * 3 + c), "2:1", "flex-1 rounded-b-md", `${c}. Kolonne`)}
+          {cellBtn("column", range(0, 11).map((r) => r * 3 + c), "2:1", "flex-1 rounded-b-md", `2:1 ${c}. Kolonne`)}
         </div>
       ))}
       {/* Hitboxen über dem Zahlenfeld */}

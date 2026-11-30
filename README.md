@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Spielgeld-Casino
 
-## Getting Started
+Privates Web-Casino mit **Spielgeld** für eine kleine Freundesgruppe. 3 Spielautomaten (Früchte-Feuer, Codex des Jaguars,
+Glücks-Wilds) + europäisches Roulette, Karten-Risiko und Risikoleiter, Rettungs-Freispiele, Rangliste, Statistik.
 
-First, run the development server:
+> Nur Spielgeld – keine Einzahlung, keine Auszahlung, kein Echtgeld.
+
+## Lokal starten
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # Werte eintragen (siehe unten)
+npm run db:migrate           # Tabellen + RLS anlegen (nutzt DATABASE_URL_DIRECT)
+npm run invite:create -- --uses 5
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Tests: `npm test` · RTP-Simulation: `npm run sim` (oder `npm run sim -- book --spins 1000000`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Umgebungsvariablen
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Wo | Inhalt |
+|---|---|---|
+| `DATABASE_URL` | lokal + Vercel | Supabase → **Connect** → *Transaction pooler* (Port 6543), Passwort eintragen |
+| `DATABASE_URL_DIRECT` | nur lokal | *Session pooler* (Port 5432) – für Migrationen |
+| `APP_ORIGIN` | lokal + Vercel | `http://localhost:3000` bzw. `https://<projekt>.vercel.app` (exakt, ohne `/` am Ende) |
+| `ADMIN_USERNAMES` | lokal + Vercel | z. B. `niklas` – wer so heißt, wird bei der Registrierung Admin |
+| `CRON_SECRET` | Vercel | langer Zufallsstring (Vercel schickt ihn beim Cron als Bearer-Token) |
 
-## Learn More
+Das DB-Passwort steht nirgends im Code. Falls unbekannt: Supabase → Project Settings → Database → *Reset database password*.
 
-To learn more about Next.js, take a look at the following resources:
+## Deployment (Vercel Hobby + Supabase Free)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Repo auf GitHub (privat).
+2. Vercel → *Add New Project* → Repo importieren (Framework: Next.js).
+3. Environment Variables setzen (Tabelle oben, ohne `DATABASE_URL_DIRECT`) → *Deploy*.
+4. Nach dem ersten Deploy `APP_ORIGIN` auf die echte Vercel-URL setzen und neu deployen.
+5. Mit dem Einladungscode als Admin registrieren, weitere Codes unter `/admin` erzeugen.
+6. `vercel.json` enthält einen täglichen Cron auf `/api/cron/keepalive` → Supabase Free pausiert das Projekt nicht.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Sicherheit (Kurzfassung)
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Zufall, Gewinne, Kontostand und Risiko laufen **nur auf dem Server**; Kontostand nur in Transaktionen mit Row-Lock.
+- Eigenes Auth (bcrypt, gehashte Session-Tokens, Recovery-Code), Rate-Limits, Origin-Check bei POST.
+- Supabase: RLS auf allen Tabellen **ohne Policies** → über den öffentlichen API-Key ist nichts lesbar.
