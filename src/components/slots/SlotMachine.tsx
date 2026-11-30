@@ -6,7 +6,7 @@ import { Cabinet, THEMES } from "@/components/cabinet/Cabinet";
 import { LedDisplay } from "@/components/cabinet/LedDisplay";
 import { MachineButton } from "@/components/cabinet/MachineButton";
 import { CardGamble } from "@/components/gamble/CardGamble";
-import { RiskLadder } from "@/components/gamble/RiskLadder";
+import { RiskLadder, type LadderClimbResult } from "@/components/gamble/RiskLadder";
 import type { CardData } from "@/components/gamble/PlayingCard";
 import { SymbolIcon } from "@/components/symbols";
 import { useBalance, type MeData, type PendingInfo, type RescueInfo } from "@/hooks/useBalance";
@@ -99,7 +99,6 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
   const [gambleView, setGambleView] = useState<"cards" | null>(me.pending?.mode === "cards" ? "cards" : null);
   const [card, setCard] = useState<CardData | null>(null);
   const [cardMsg, setCardMsg] = useState<string | null>(null);
-  const [chase, setChase] = useState(false);
   const [ladderOutcome, setLadderOutcome] = useState<"won" | "lost" | "top" | null>(null);
   const [ladderMsg, setLadderMsg] = useState<string | null>(null);
   const [ladderLastIdx, setLadderLastIdx] = useState<number | null>(null);
@@ -161,6 +160,10 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
     return () => clearInterval(id);
   }, [winItems, winIdx]);
 
+  useEffect(() => {
+    if (winIdx >= 0 && winItems[winIdx]) playSound("lineDing", { pitch: 1 + winIdx * 0.12 });
+  }, [winIdx, winItems]);
+
   const highlight = useMemo(() => {
     const hl = new Set(extraHl);
     const list = winIdx === -1 ? winItems : winItems[winIdx] ? [winItems[winIdx]] : [];
@@ -172,6 +175,31 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
     [winItems, winIdx],
   );
 
+  const stoppingGrid = useRef<Grid | null>(null);
+  const stake = useRef(0);
+
+  /** Sound je nach Gewinnhöhe; Multi-Wild-Treffer mit Multiplikator bekommen den Western-Sound. */
+  function playWinSound(o: Outcome) {
+    const x = o.winCents / Math.max(1, stake.current);
+    if (o.lineWins.some((w) => (w.multiplier ?? 1) > 1)) playSound("western");
+    else if (x >= 20) playSound("winBig");
+    else if (x >= 5) playSound("winMid");
+    else playSound("winSmall");
+  }
+
+  const onReelStop = useCallback(
+    (r: number) => {
+      const g = stoppingGrid.current;
+      if (!g) return;
+      if (info.wildSymbol && info.wildSymbol !== info.scatter?.symbol && g[r].includes(info.wildSymbol)) {
+        playSound("wildLand", { pan: (r - 2) * 0.4 });
+      } else if (info.scatter && g[r].includes(info.scatter.symbol)) {
+        playSound("scatter");
+      }
+    },
+    [info.wildSymbol, info.scatter],
+  );
+
   /** Spielt ein Ergebnis auf den Walzen ab (ohne neuen Request). */
   async function playOutcome(o: Outcome, opts: { tension?: boolean } = {}) {
     // Spannungs-Stopp: bei 2 Scattern auf Walze 1–4 laufen die restlichen Walzen länger
@@ -181,27 +209,29 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
       for (let r = 0; r < 4; r++) {
         if (o.grid[r].includes(info.scatter.symbol)) seen++;
         if (seen === 2 && r < 4) {
-          for (let k = r + 1; k < 5; k++) extra[k] = settings.turbo ? 350 : 1100;
+          for (let k = r + 1; k < 5; k++) extra[k] = settings.turbo ? 300 : 850;
           break;
         }
       }
     }
+    stoppingGrid.current = o.grid;
     await reels.current?.stop(o.grid, extra);
+    stoppingGrid.current = null;
     if (o.wildReels?.length) {
       for (const w of o.wildReels) {
         setWildOverlay((m) => new Map(m).set(w.reel, w.multiplier));
-        playSound("win");
+        playSound("wildLand", { pan: (w.reel - 2) * 0.4 });
         await wait(settings.turbo || reduced ? 120 : 380);
       }
     }
     if (o.expanding) {
       setExpandReels({ symbol: o.expanding.symbol, reels: o.expanding.reels });
-      playSound("fanfare");
+      playSound("gong");
       await wait(settings.turbo || reduced ? 200 : 700);
     }
     if (o.winCents > 0) {
       showOutcomeWins(o);
-      playSound("win");
+      playWinSound(o);
     }
   }
 
@@ -263,6 +293,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
     }
     // Einsatz ist abgebucht, Gewinn noch offen
     applyState({ balanceCents: res.balanceCents, rescue: res.rescue, pending: null });
+    stake.current = res.stakeCents;
     await playOutcome(res.base, { tension: info.hasFreeSpins });
     if (res.base.winCents > 0) {
       await win.countTo(res.base.winCents, settings.turbo || reduced ? 200 : Math.min(1500, 300 + res.base.winCents / 4));
@@ -271,6 +302,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
     if (res.totalWinCents >= BIG_WIN_MULTIPLIER * res.stakeCents) {
       setBigWin({ cents: res.totalWinCents, stake: res.stakeCents });
       playSound("bigwin");
+      playSound("coins");
     }
     win.set(res.totalWinCents);
     applyState({ balanceCents: res.balanceCents, pending: res.pending, rescue: res.rescue });
@@ -284,7 +316,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
     try {
       const s = await api<StateResponse>("/api/gamble/collect", {});
       applyState(s);
-      playSound("win");
+      playSound("collect");
       setGambleView(null);
       setCardMsg(null);
       await win.countTo(0, 400, false);
@@ -308,7 +340,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
         wait(reduced ? 0 : 450),
       ]);
       setCard(r.card);
-      playSound(r.won ? "win" : "lose");
+      playSound(r.won ? "winSmall" : "lose");
       win.set(r.amountCents);
       applyState(r);
       if (!r.won) {
@@ -354,55 +386,51 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
     }
   }
 
-  async function ladderStep() {
+  /** Fragt das Ergebnis beim Server an; die Leiter rastet erst ein und ruft dann commit() auf. */
+  async function ladderStep(): Promise<LadderClimbResult | null> {
     setBusy(true);
     setLadderMsg(null);
-    setChase(true);
-    const chaseSound = setInterval(() => playSound("ladder"), 160);
+    let r: StateResponse & { won: boolean; ladderIndex: number; amountCents: number; autoCollected: boolean };
     try {
-      const [r] = await Promise.all([
-        api<StateResponse & { won: boolean; ladderIndex: number; amountCents: number; autoCollected: boolean }>(
-          "/api/gamble/ladder/step",
-          {},
-        ),
-        wait(reduced ? 150 : 1100),
-      ]);
-      clearInterval(chaseSound);
-      setChase(false);
-      if (!r.won) {
-        playSound("lose");
-        setLadderOutcome("lost");
-        setLadderLastIdx(null);
-        setLadderMsg("Leider verloren!");
-        win.set(0);
-        applyState(r);
-        await wait(1700);
-        setLadderOutcome(null);
-        setLadderMsg(null);
-      } else if (r.autoCollected) {
-        setLadderLastIdx(r.ladderIndex);
-        playSound("bigwin");
-        setLadderOutcome("top");
-        setLadderMsg(`GANZ OBEN! ${formatCredits(r.amountCents)} gutgeschrieben`);
-        win.set(r.amountCents);
-        applyState(r);
-        await wait(2600);
-        setLadderOutcome(null);
-        setLadderMsg(null);
-        win.set(0);
-      } else {
-        setLadderLastIdx(r.ladderIndex);
-        playSound("ladderWin");
-        win.set(r.amountCents);
-        applyState(r);
-      }
+      r = await api("/api/gamble/ladder/step", {});
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Fehler bei der Leiter.");
-    } finally {
-      clearInterval(chaseSound);
-      setChase(false);
       setBusy(false);
+      return null;
     }
+    return {
+      won: r.won,
+      commit: async () => {
+        if (!r.won) {
+          setLadderOutcome("lost");
+          setLadderLastIdx(null);
+          setLadderMsg("Leider verloren!");
+          win.set(0);
+          applyState(r);
+          setBusy(false);
+          await wait(1500);
+          setLadderOutcome(null);
+          setLadderMsg(null);
+        } else if (r.autoCollected) {
+          setLadderLastIdx(r.ladderIndex);
+          playSound("winBig");
+          setLadderOutcome("top");
+          setLadderMsg(`GANZ OBEN! ${formatCredits(r.amountCents)} gutgeschrieben`);
+          win.set(r.amountCents);
+          applyState(r);
+          setBusy(false);
+          await wait(2800);
+          setLadderOutcome(null);
+          setLadderMsg(null);
+          win.set(0);
+        } else {
+          setLadderLastIdx(r.ladderIndex);
+          win.set(r.amountCents);
+          applyState(r);
+          setBusy(false);
+        }
+      },
+    };
   }
 
   // Autostart: Spins nacheinander, Gewinne werden automatisch angenommen (kein Risiko).
@@ -479,6 +507,7 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
                 dim={highlight.size > 0}
                 turbo={settings.turbo}
                 cellBg={REEL_BG[info.slug]}
+                onReelStop={onReelStop}
                 overlay={(r) =>
                   wildOverlay.has(r) ? (
                     <div className="absolute inset-0 z-[1] flex flex-col items-center justify-center bg-gradient-to-b from-fuchsia-700 via-purple-900 to-fuchsia-700 animate-pop">
@@ -534,7 +563,6 @@ export function SlotMachine({ info }: { info: MachineInfo }) {
           {ladderOpen && (
             <RiskLadder
               index={ladderActive ? (pending?.ladderIndex ?? null) : ladderLastIdx}
-              chase={chase}
               amountCents={win.value}
               message={ladderMsg}
               busy={busy}

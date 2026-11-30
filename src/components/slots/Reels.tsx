@@ -41,6 +41,7 @@ export function Reels({
   turbo,
   overlay,
   cellBg = "from-zinc-300 via-white to-zinc-300",
+  onReelStop,
   ref,
 }: {
   initial: Grid;
@@ -50,6 +51,8 @@ export function Reels({
   turbo: boolean;
   overlay?: (reel: number) => ReactNode;
   cellBg?: string;
+  /** Wird aufgerufen, sobald Walze r einrastet (für Scatter-/Wild-Sounds). */
+  onReelStop?: (reel: number) => void;
   ref?: Ref<ReelsHandle>;
 }) {
   // Initial deterministisch (SSR-Hydration), zufällige Füllung erst beim Drehen
@@ -67,9 +70,11 @@ export function Reels({
   const loopSound = useRef<(() => void) | null>(null);
   const spinStart = useRef(0);
   const turboRef = useRef(turbo);
+  const onStopRef = useRef(onReelStop);
   useEffect(() => {
     turboRef.current = turbo;
-  }, [turbo]);
+    onStopRef.current = onReelStop;
+  }, [turbo, onReelStop]);
   const total = LOOP + 10;
 
   function apply(r: number) {
@@ -80,7 +85,7 @@ export function Reels({
   function frame(now: number, last: number) {
     const dt = Math.min(0.05, (now - last) / 1000);
     const vmax = turboRef.current ? 42 : 26; // Zellen pro Sekunde
-    const gap = turboRef.current ? 90 : 170; // min. Abstand zwischen zwei Walzenstopps
+    const gap = turboRef.current ? 80 : 140; // min. Abstand zwischen zwei Walzenstopps
     let active = false;
 
     states.current.forEach((s, r) => {
@@ -123,6 +128,7 @@ export function Reels({
             s.phase = "bounce";
             s.t0 = now;
             playSound("stop", { pan: (r - 2) * 0.35 });
+            onStopRef.current?.(r);
           }
           break;
         }
@@ -179,8 +185,8 @@ export function Reels({
     stop(grid, extraMs = [0, 0, 0, 0, 0]) {
       setCols((cs) => cs.map((c, r) => ({ ...c, target: grid[r] })));
       const now = performance.now();
-      const minSpin = turboRef.current ? 380 : 900;
-      const gap = turboRef.current ? 110 : 230;
+      const minSpin = turboRef.current ? 320 : 600;
+      const gap = turboRef.current ? 100 : 170;
       let t = Math.max(now + 120, spinStart.current + minSpin);
       let acc = 0;
       return new Promise<void>((resolve) => {

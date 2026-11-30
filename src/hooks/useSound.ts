@@ -22,7 +22,17 @@ export type SoundName =
   | "click"
   | "collect"
   | "ball"
-  | "chip";
+  | "chip"
+  | "winSmall"
+  | "winMid"
+  | "winBig"
+  | "coins"
+  | "wildLand"
+  | "western"
+  | "gong"
+  | "scatter"
+  | "lineDing"
+  | "ladderSoft";
 
 type Engine = { ctx: AudioContext; bus: GainNode; noise: AudioBuffer };
 let engine: Engine | null = null;
@@ -140,6 +150,91 @@ function relay(e: Engine, t: number, vol = 0.25) {
   tone(e, 1900, t, 0.02, "square", vol * 0.12);
 }
 
+/** Gezupfte Saite (Karplus-Strong) – Western-Gitarre. */
+function pluck(e: Engine, freq: number, t: number, vol = 0.22, dur = 1.4, pan = 0) {
+  const sr = e.ctx.sampleRate;
+  const len = Math.floor(sr * dur);
+  const buf = e.ctx.createBuffer(1, len, sr);
+  const d = buf.getChannelData(0);
+  const period = Math.max(2, Math.round(sr / freq));
+  const ring = new Float32Array(period);
+  for (let i = 0; i < period; i++) ring[i] = Math.random() * 2 - 1;
+  let idx = 0;
+  for (let i = 0; i < len; i++) {
+    const next = (idx + 1) % period;
+    const v = 0.996 * 0.5 * (ring[idx] + ring[next]);
+    d[i] = ring[idx];
+    ring[idx] = v;
+    idx = next;
+  }
+  const src = e.ctx.createBufferSource();
+  src.buffer = buf;
+  const body = e.ctx.createBiquadFilter(); // Gitarrenkorpus
+  body.type = "peaking";
+  body.frequency.value = 220;
+  body.gain.value = 6;
+  const g = e.ctx.createGain();
+  g.gain.value = vol;
+  src.connect(body).connect(g).connect(out(e, pan));
+  src.start(t);
+}
+
+/** Peitschenknall. */
+function whip(e: Engine, t: number) {
+  const src = e.ctx.createBufferSource();
+  src.buffer = e.noise;
+  const f = e.ctx.createBiquadFilter();
+  f.type = "highpass";
+  f.frequency.setValueAtTime(800, t);
+  f.frequency.exponentialRampToValueAtTime(6000, t + 0.05);
+  const g = env(e, t, 0.001, 0.7, 0.12);
+  src.connect(f).connect(g).connect(e.bus);
+  src.start(t, Math.random());
+  src.stop(t + 0.2);
+}
+
+/** Pfeifen mit Vibrato (Western-Melodie). */
+function whistle(e: Engine, notes: [number, number, number][], vol = 0.07) {
+  // notes: [freq, startTime, dur]
+  for (const [f, t, dur] of notes) {
+    const o = e.ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f * 0.97, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+    const vib = e.ctx.createOscillator();
+    vib.frequency.value = 6;
+    const vibG = e.ctx.createGain();
+    vibG.gain.value = f * 0.012;
+    vib.connect(vibG).connect(o.frequency);
+    const g = env(e, t, 0.04, vol, dur);
+    o.connect(g).connect(e.bus);
+    o.start(t);
+    vib.start(t);
+    o.stop(t + dur + 0.1);
+    vib.stop(t + dur + 0.1);
+  }
+}
+
+/** Querschläger "piuuu". */
+function ricochet(e: Engine, t: number, pan = 0) {
+  const o = e.ctx.createOscillator();
+  o.type = "sine";
+  o.frequency.setValueAtTime(3200, t);
+  o.frequency.exponentialRampToValueAtTime(700, t + 0.45);
+  const g = env(e, t, 0.005, 0.08, 0.45);
+  o.connect(g).connect(out(e, pan));
+  o.start(t);
+  o.stop(t + 0.5);
+}
+
+/** Münzregen: viele kleine Glöckchen. */
+function coinShower(e: Engine, t: number, count: number, spread: number) {
+  for (let i = 0; i < count; i++) {
+    const at = t + Math.random() * spread;
+    bell(e, 1800 + Math.random() * 2200, at, 0.035 + Math.random() * 0.03, 0.25, out(e, Math.random() * 1.6 - 0.8));
+  }
+}
+
 export function playSound(name: SoundName, opts: { pan?: number; pitch?: number } = {}) {
   if (!getSettings().sound) return;
   const e = getEngine();
@@ -184,6 +279,9 @@ export function playSound(name: SoundName, opts: { pan?: number; pitch?: number 
     case "ladder":
       relay(e, t);
       break;
+    case "ladderSoft":
+      relay(e, t, 0.1);
+      break;
     case "ladderWin":
       relay(e, t, 0.35);
       [880, 1175, 1760].forEach((f, i) => bell(e, f, t + 0.03 + i * 0.06, 0.08, 0.4));
@@ -211,6 +309,67 @@ export function playSound(name: SoundName, opts: { pan?: number; pitch?: number 
       tone(e, 2600 + Math.random() * 600, t, 0.012, "sine", 0.06);
       noiseBurst(e, t, 0.01, 0.05, "highpass", 5000);
       break;
+    case "winSmall":
+      [1047, 1319, 1568].forEach((f, i) => bell(e, f, t + i * 0.06, 0.08, 0.45));
+      coinShower(e, t + 0.15, 5, 0.3);
+      break;
+    case "winMid":
+      [784, 988, 1175, 1568, 1976].forEach((f, i) => bell(e, f, t + i * 0.07, 0.09, 0.55));
+      [392, 494, 587].forEach((f) => tone(e, f, t + 0.35, 0.5, "sawtooth", 0.025));
+      coinShower(e, t + 0.2, 14, 0.8);
+      break;
+    case "winBig": {
+      // Bläser-Akkorde + Glocken + Münzregen
+      const chords = [
+        [262, 330, 392],
+        [294, 370, 440],
+        [330, 415, 494],
+        [392, 494, 587, 784],
+      ];
+      chords.forEach((ch, i) =>
+        ch.forEach((f) => {
+          tone(e, f, t + i * 0.22, i === 3 ? 1.1 : 0.2, "sawtooth", 0.03);
+          tone(e, f * 2, t + i * 0.22, i === 3 ? 1.1 : 0.2, "square", 0.012);
+        }),
+      );
+      [1568, 1976, 2349, 3136].forEach((f, i) => bell(e, f, t + 0.66 + i * 0.08, 0.08, 0.8));
+      coinShower(e, t + 0.4, 30, 1.8);
+      break;
+    }
+    case "coins":
+      coinShower(e, t, 12, 0.6);
+      break;
+    case "lineDing":
+      bell(e, 1568 * pitch, t, 0.05, 0.35);
+      break;
+    case "scatter":
+      bell(e, 1760, t, 0.1, 0.9);
+      bell(e, 2637, t + 0.05, 0.06, 0.9);
+      tone(e, 880, t, 0.5, "sine", 0.05, 1760);
+      break;
+    case "gong":
+      bell(e, 98, t, 0.25, 2.5);
+      bell(e, 196, t + 0.01, 0.1, 2);
+      coinShower(e, t + 0.1, 6, 1.2);
+      break;
+    case "wildLand":
+      whip(e, t);
+      ricochet(e, t + 0.08, opts.pan ?? 0);
+      break;
+    case "western": {
+      // eigene kleine Western-Phrase: Peitsche, Gitarren-Arpeggio in e-Moll, Pfiff
+      whip(e, t);
+      const g = [164.8, 246.9, 329.6, 293.7, 246.9, 329.6];
+      g.forEach((f, i) => pluck(e, f, t + 0.1 + i * 0.11, 0.22, 1.4, i % 2 ? 0.3 : -0.3));
+      pluck(e, 82.4, t + 0.1, 0.25, 1.8);
+      whistle(e, [
+        [659, t + 0.25, 0.25],
+        [988, t + 0.5, 0.35],
+        [880, t + 0.88, 0.18],
+        [988, t + 1.08, 0.6],
+      ]);
+      break;
+    }
     case "chip":
       tone(e, 2200, t, 0.03, "sine", 0.08);
       noiseBurst(e, t, 0.03, 0.12, "bandpass", 4200, 2);

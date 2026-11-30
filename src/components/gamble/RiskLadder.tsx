@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { LADDER_STEPS_CENTS } from "@/lib/config";
+import { playSound } from "@/hooks/useSound";
 import { formatCredits } from "@/lib/money";
 import { LedDigits } from "@/components/cabinet/LedDisplay";
 import { MachineButton } from "@/components/cabinet/MachineButton";
@@ -13,9 +15,12 @@ function short(cents: number) {
  * Große Risikoleiter als Overlay über dem Automaten (eigenes Design):
  * zwei Holme, Sprossen als Lampenfelder, aktuelle Stufe blinkt, Lauflicht zwischen aktueller und nächster Stufe.
  */
+export type LadderClimbResult = { won: boolean; commit: () => Promise<void> };
+
+const TOGGLE_MS = 230;
+
 export function RiskLadder({
   index,
-  chase,
   amountCents,
   message,
   busy,
@@ -25,15 +30,56 @@ export function RiskLadder({
   onCollect,
 }: {
   index: number | null;
-  chase: boolean;
   amountCents: number;
   message: string | null;
   busy: boolean;
   canClimb: boolean;
   outcome: "won" | "lost" | "top" | null;
-  onClimb: () => void;
+  onClimb: () => Promise<LadderClimbResult | null>;
   onCollect: () => void;
 }) {
+  // Lauflicht springt dauerhaft zwischen aktueller und nächster Stufe; Drücken "stoppt" es.
+  // Das Ergebnis kommt vom Server – das Licht bleibt auf dem passenden Feld stehen.
+  const [up, setUp] = useState(false);
+  const upRef = useRef(false);
+  const [final, setFinal] = useState<"up" | "down" | null>(null);
+  const [pressed, setPressed] = useState(false);
+  const chasing = canClimb && outcome === null && final === null && index !== null;
+
+  useEffect(() => {
+    if (!chasing) return;
+    const id = setInterval(() => {
+      upRef.current = !upRef.current;
+      setUp(upRef.current);
+      playSound("ladderSoft");
+    }, TOGGLE_MS);
+    return () => clearInterval(id);
+  }, [chasing, index]);
+
+  async function press() {
+    if (pressed || !chasing) return;
+    setPressed(true);
+    playSound("click");
+    const res = await onClimb();
+    if (!res) {
+      setPressed(false);
+      return;
+    }
+    // warten, bis das Lauflicht auf dem Ergebnisfeld steht, dann einrasten
+    await new Promise<void>((resolve) => {
+      const check = () => (upRef.current === res.won ? resolve() : setTimeout(check, 15));
+      check();
+    });
+    setFinal(res.won ? "up" : "down");
+    playSound(res.won ? "ladderWin" : "lose");
+    await new Promise((r) => setTimeout(r, res.won ? 450 : 700));
+    await res.commit();
+    upRef.current = false;
+    setUp(false);
+    setFinal(null);
+    setPressed(false);
+  }
+  const chase = chasing || pressed;
   const steps = [...LADDER_STEPS_CENTS].map((v, i) => ({ v, i })).reverse();
   // Felder: dunkel mit Goldrahmen; aktuelle Stufe leuchtet gelb
   const top = LADDER_STEPS_CENTS.length - 1;
@@ -49,15 +95,16 @@ export function RiskLadder({
           <div className="flex flex-1 flex-col gap-[5px] px-5 py-1 sm:px-6">
             {steps.map(({ v, i }) => {
               const isCur = index === i;
-              const isNext = chase && index !== null && i === index + 1;
-              const lit = isCur || isNext;
-              const anim = isCur
-                ? chase
-                  ? "animate-[chaseA_0.16s_steps(1,end)_infinite]"
-                  : "animate-[ladderBlink_0.55s_ease-in-out_infinite]"
-                : isNext
-                  ? "animate-[chaseB_0.16s_steps(1,end)_infinite]"
-                  : "";
+              const isNext = index !== null && i === index + 1;
+              let lit: boolean;
+              let lost = false;
+              if (final === "up") lit = isNext;
+              else if (final === "down") {
+                lit = isCur;
+                lost = isCur;
+              } else if (chase) lit = up ? isNext : isCur;
+              else lit = isCur;
+              const anim = !chase && !final && isCur ? "animate-[ladderBlink_0.55s_ease-in-out_infinite]" : "";
               return (
                 // Goldrahmen
                 <div
@@ -66,7 +113,9 @@ export function RiskLadder({
                 >
                   <div
                     className={`relative flex flex-1 items-center justify-center rounded-[3px] text-lg font-black leading-none tracking-wide tabular-nums sm:text-xl ${
-                      lit
+                      lost
+                        ? "bg-[linear-gradient(180deg,#ffb0a0,#e02a10_50%,#8a1000)] text-black"
+                        : lit
                         ? "bg-[linear-gradient(180deg,#fff6b0,#ffd21f_45%,#f0a800)] text-black"
                         : "bg-[linear-gradient(180deg,#1a1408,#000_40%)] text-[#ffd21f]"
                     } shadow-[inset_0_2px_4px_rgba(0,0,0,0.6)]`}
@@ -74,7 +123,7 @@ export function RiskLadder({
                   >
                     {short(v)}
                     {i === top && <span className="absolute right-2 text-[10px] font-bold tracking-widest opacity-80">MAX</span>}
-                    {isCur && !chase && <span className="absolute left-2 text-xs">▶</span>}
+                    {isCur && !chase && !final && <span className="absolute left-2 text-xs">▶</span>}
                   </div>
                 </div>
               );
@@ -91,15 +140,15 @@ export function RiskLadder({
           {message}
         </div>
         <div className="grid w-full grid-cols-2 gap-2">
-          <MachineButton color="green" disabled={busy || outcome !== null || amountCents === 0} onClick={onCollect}>
+          <MachineButton color="green" disabled={busy || pressed || outcome !== null || amountCents === 0} onClick={onCollect}>
             Annehmen
           </MachineButton>
           <MachineButton
             color="yellow"
             big
-            lit={!busy && canClimb && outcome === null}
-            disabled={busy || !canClimb || outcome !== null}
-            onClick={onClimb}
+            lit={chasing && !pressed}
+            disabled={busy || pressed || !chasing}
+            onClick={press}
           >
             Risiko ▲
           </MachineButton>
