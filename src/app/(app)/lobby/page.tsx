@@ -8,6 +8,8 @@ import { MachineTile } from "@/components/lobby/MachineTile";
 import { SyncMe } from "@/components/SyncMe";
 import { RouletteTile } from "@/components/lobby/RouletteTile";
 import { RescueBanner } from "@/components/lobby/RescueBanner";
+import { ActivityTicker } from "@/components/lobby/ActivityTicker";
+import { recentEvents } from "@/server/activity-service";
 
 export const metadata: Metadata = { title: "Lobby" };
 
@@ -22,12 +24,13 @@ export default async function LobbyPage() {
   if (!user) redirect("/login");
   // Offene Gewinne beim Laden der Lobby automatisch einsammeln → nie verlorene Gewinne.
   await collectPendingStandalone(user.id);
-  const me = await getMe(user.id);
+  const [me, events] = await Promise.all([getMe(user.id), recentEvents(10)]);
 
   return (
     <div className="space-y-5">
       <SyncMe me={me} />
       <h1 className="sr-only">Lobby</h1>
+      <ActivityTicker events={events.map((e) => ({ id: e.id, type: e.type, username: e.username, payload: e.payload as Record<string, unknown> }))} />
       <RescueBanner machines={Object.values(MACHINES).map((m) => ({ slug: m.slug, name: m.displayName }))} />
       <section>
         <h2 className="mb-2 text-sm font-bold tracking-widest text-zinc-400">SPIELAUTOMATEN</h2>
