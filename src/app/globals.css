@@ -10,6 +10,22 @@
   --color-foreground: var(--foreground);
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --animate-winpulse: winpulse 0.8s ease-in-out infinite;
+  --animate-blink: blink 0.6s ease-in-out infinite;
+  --animate-pop: pop 0.35s ease-out both;
+
+  @keyframes winpulse {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 #ffd000); }
+    50% { transform: scale(1.12); filter: drop-shadow(0 0 8px #ffd000); }
+  }
+  @keyframes blink {
+    50% { opacity: 0.35; }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.6); opacity: 0; }
+    70% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); }
+  }
 }
 
 html {
