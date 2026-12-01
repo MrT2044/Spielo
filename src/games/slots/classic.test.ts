@@ -20,7 +20,7 @@ describe("Klassiker – Auswertung", () => {
       ["cherry", "cherry", "plum", "grape", "melon"],
       [O, F, O, F, O],
     ]);
-    const res = evaluateGrid(classic, grid, 100, rng); // Linieneinsatz 20
+    const res = evaluateGrid(classic, grid, 200, rng); // Linieneinsatz 20 (10 Linien)
     const w = res.lineWins.find((l) => l.line === 1)!;
     expect(w).toMatchObject({ symbol: "cherry", count: 2, winCents: 5 * 20 });
   });
@@ -31,7 +31,7 @@ describe("Klassiker – Auswertung", () => {
       [F, F, "plum", "grape", "melon"],
       ["plum", O, "plum", O, "plum"],
     ]);
-    expect(evaluateGrid(classic, grid, 100, rng).lineWins.find((l) => l.line === 1)).toBeUndefined();
+    expect(evaluateGrid(classic, grid, 200, rng).lineWins.find((l) => l.line === 1)).toBeUndefined();
   });
 
   it("nur der höchste Gewinn pro Linie (4× statt 2×/3×)", () => {
@@ -40,7 +40,7 @@ describe("Klassiker – Auswertung", () => {
       ["seven", "seven", "seven", "seven", "plum"],
       [O, F, O, F, O],
     ]);
-    const wins = evaluateGrid(classic, grid, 100, rng).lineWins.filter((l) => l.line === 1);
+    const wins = evaluateGrid(classic, grid, 200, rng).lineWins.filter((l) => l.line === 1);
     expect(wins).toHaveLength(1);
     expect(wins[0]).toMatchObject({ count: 4, winCents: 1000 * 20 });
   });
@@ -51,9 +51,9 @@ describe("Klassiker – Auswertung", () => {
       [F, "plum", "star", "grape", "melon"],
       [O, F, O, F, "star"],
     ]);
-    const res = evaluateGrid(classic, grid, 100, rng);
+    const res = evaluateGrid(classic, grid, 200, rng);
     expect(res.scatterCount).toBe(3);
-    expect(res.scatterWin?.winCents).toBe(2 * 100);
+    expect(res.scatterWin?.winCents).toBe(2 * 200);
     expect(res.lineWins).toHaveLength(0);
   });
 
@@ -63,8 +63,18 @@ describe("Klassiker – Auswertung", () => {
       [F, F, F, "grape", "melon"],
       [O, O, "cherry", F, O],
     ]);
-    const res = evaluateGrid(classic, grid, 100, rng);
+    const res = evaluateGrid(classic, grid, 200, rng);
     expect(res.winCents).toBe(20 * 20 + 20 * 20);
+  });
+
+  it("Linie 9 (unten, unten, Mitte, oben, oben) zahlt – Beispiel aus dem Spiel", () => {
+    const grid = g([
+      ["grape", "seven", "grape", "orange", "seven"],
+      ["lemon", "seven", "orange", "seven", "plum"],
+      ["orange", "orange", "grape", "melon", "lemon"],
+    ]);
+    const w = evaluateGrid(classic, grid, 200, rng).lineWins.find((l) => l.line === 9)!;
+    expect(w).toMatchObject({ symbol: "orange", count: 4, winCents: 50 * 20 });
   });
 
   it("Grid aus Stopps ist zyklisch", () => {

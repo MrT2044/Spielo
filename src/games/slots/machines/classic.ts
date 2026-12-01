@@ -2,9 +2,9 @@ import { buildStrip } from "../strips";
 import type { MachineConfig } from "../types";
 
 /**
- * Symbol-Häufigkeiten pro Walze (je 40 Stopps), kalibriert per `npm run sim`.
- * Ergebnis (5 Mio. Spins, Seed 42): RTP 95,62 % (exakt berechnet 95,49 %) – Linien 88,2 %, Scatter 7,4 %,
- * Trefferquote 22,3 %, größter Gewinn 1000×, Standardabweichung 4,0×.
+ * Symbol-Häufigkeiten pro Walze (je 40 Stopps), kalibriert per `npm run sim`. 10 Gewinnlinien.
+ * Ergebnis (3 Mio. Spins, Seed 42): RTP 95,64 % – Linien 88,3 %, Scatter 7,4 %,
+ * Trefferquote 32,2 %, größter Gewinn 520×, Standardabweichung 3,1×.
  */
 const COUNTS: Record<string, number>[] = [
   { cherry: 6, lemon: 8, orange: 7, plum: 7, grape: 4, melon: 4, seven: 2, star: 2 },
@@ -17,7 +17,7 @@ const COUNTS: Record<string, number>[] = [
 export const classic: MachineConfig = {
   slug: "classic",
   displayName: "Früchte-Feuer",
-  lines: 5,
+  lines: 10,
   symbols: ["cherry", "lemon", "orange", "plum", "grape", "melon", "seven", "star"],
   reelStrips: COUNTS.map((c, i) => buildStrip(c, ["star"], 1000 + i)),
   paytable: {
